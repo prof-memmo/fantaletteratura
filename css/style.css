@@ -3322,10 +3322,6 @@ h3 {
         letter-spacing: -0.2px !important;
     }
 
-    /* Salva squadra sticky galleggiante sopra la barra di navigazione */
-    .sticky-save-team-wrapper {
-        bottom: calc(var(--bottom-bar-height) + env(safe-area-inset-bottom, 0px) + 8px) !important;
-    }
 
     /* Sticky HUD Budget: allineamento perfetto con l'header ridotto a 60px */
     .budget-container {

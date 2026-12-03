@@ -15,7 +15,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes">
     <title>Fantaletteratura</title>
     <!-- CSS -->
-    <link rel="stylesheet" href="css/style.css?v=20261101_pergamena">
+    <link rel="stylesheet" href="css/style.css?v=20261129_layout">
     <!-- FontAwesome for Icons -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
 
@@ -504,12 +504,10 @@
                             <!-- Inseriti JS -->
                         </div>
 
-                        <!-- Pulsante Salva Squadra -->
-                        <div id="sticky-save-team-wrapper" class="sticky-save-team-wrapper"
-                            style="position:sticky; bottom:calc(var(--bottom-bar-height) + 12px); z-index:100; padding:10px 0; background:linear-gradient(to top, var(--bg-dark) 80%, transparent);">
+                        <!-- Pulsante Salva Squadra (Flusso naturale sotto la griglia autori) -->
+                        <div id="save-team-wrapper" style="margin-top: 25px; margin-bottom: 20px; padding: 10px 0;">
                             <button class="btn" id="btn-save-team"
-                                style="width:100%; font-size:1.1rem; padding:14px; font-weight:bold; box-shadow:0 4px 20px rgba(0,0,0,0.4);"
-                                disabled>
+                                style="width:100%; font-size:1.1rem; padding:14px; font-weight:bold; box-shadow:0 4px 20px rgba(0,0,0,0.4);">
                                 <i class="fa-solid fa-check"></i> Salva Squadra
                             </button>
                         </div>
@@ -2644,7 +2642,7 @@
     <!-- Dashboard -->
     <script src="js/dashboard/admin-logic.js?v=20261004_v3_zeroflicker"></script>
     <script src="js/live-editor.js?v=20261004_v3_zeroflicker"></script>
-    <script src="js/app.js?v=20261127_v2"></script>
+    <script src="js/app.js?v=20261129_layout"></script>
     <!-- Modali condivisi ed Access Control ecosistema Prof. Memmo -->
     <script>window.HUB_GAME_ID = "fantaletteratura";</script>
     <script>
