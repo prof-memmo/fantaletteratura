@@ -119,21 +119,24 @@ window.initFantaCountdown = function() {
     const iconEl = pill.querySelector('.fanta-hourglass-icon');
 
     let releasesSchedule = [
-        { id: 'rel_1', number: 1, date: '2026-11-10T08:00:00' },
-        { id: 'rel_2', number: 2, date: '2026-11-24T08:00:00' },
-        { id: 'rel_3', number: 3, date: '2026-12-08T08:00:00' },
-        { id: 'rel_4', number: 4, date: '2026-12-22T08:00:00' },
-        { id: 'rel_5', number: 5, date: '2027-01-12T08:00:00' },
-        { id: 'rel_6', number: 6, date: '2027-01-26T08:00:00' },
-        { id: 'rel_7', number: 7, date: '2027-02-09T08:00:00' },
-        { id: 'rel_8', number: 8, date: '2027-02-23T08:00:00' },
-        { id: 'rel_9', number: 9, date: '2027-03-09T08:00:00' },
-        { id: 'rel_10', number: 10, date: '2027-03-23T08:00:00' },
-        { id: 'rel_11', number: 11, date: '2027-04-06T08:00:00' },
-        { id: 'rel_12', number: 12, date: '2027-04-20T08:00:00' },
-        { id: 'rel_13', number: 13, date: '2027-05-04T08:00:00' },
-        { id: 'rel_14', number: 14, date: '2027-05-18T08:00:00' },
-        { id: 'rel_15', number: 15, date: '2027-06-01T08:00:00' }
+        { id: 'rel_1', number: 1, date: '2027-01-19T08:00:00' },
+        { id: 'rel_2', number: 1, date: '2027-01-26T08:00:00' },
+        { id: 'rel_3', number: 2, date: '2027-02-02T08:00:00' },
+        { id: 'rel_4', number: 2, date: '2027-02-09T08:00:00' },
+        { id: 'rel_5', number: 3, date: '2027-02-16T08:00:00' },
+        { id: 'rel_6', number: 3, date: '2027-02-23T08:00:00' },
+        { id: 'rel_7', number: 4, date: '2027-03-02T08:00:00' },
+        { id: 'rel_8', number: 4, date: '2027-03-09T08:00:00' },
+        { id: 'rel_9', number: 5, date: '2027-03-16T08:00:00' },
+        { id: 'rel_10', number: 5, date: '2027-03-23T08:00:00' },
+        { id: 'rel_11', number: 6, date: '2027-04-06T08:00:00' },
+        { id: 'rel_12', number: 6, date: '2027-04-13T08:00:00' },
+        { id: 'rel_13', number: 7, date: '2027-04-20T08:00:00' },
+        { id: 'rel_14', number: 7, date: '2027-04-27T08:00:00' },
+        { id: 'rel_15', number: 8, date: '2027-05-04T08:00:00' },
+        { id: 'rel_16', number: 8, date: '2027-05-11T08:00:00' },
+        { id: 'rel_17', number: 9, date: '2027-05-18T08:00:00' },
+        { id: 'rel_18', number: 9, date: '2027-05-25T08:00:00' }
     ];
 
     function syncScheduleFromService() {
