@@ -2234,7 +2234,7 @@
     <!-- Services Modules -->
     <script src="js/services/database.js?v=10"></script>
     <script src="js/services/classes.js?v=10"></script>
-    <script src="js/services/teams.js?v=10"></script>
+    <script src="js/services/teams.js?v=11"></script>
     <script src="js/services/activities.js?v=10"></script>
     <script src="js/services/users.js?v=10"></script>
 
@@ -2629,20 +2629,20 @@
     </script>
 
     <!-- Scripts -->
-    <script src="js/data.js?v=20261004_v3_zeroflicker"></script>
-    <script src="js/services/calendar-service.js?v=20261004_v3_zeroflicker"></script>
+    <script src="js/data.js?v=20261206_cal"></script>
+    <script src="js/services/calendar-service.js?v=20261206_cal"></script>
     <script src="js/services/imprevisti-service.js?v=20261101_pergamena"></script>
     <script src="js/services/rules-service.js?v=20261004_v3_zeroflicker"></script>
     <script src="js/services/miniguida-service.js?v=20261004_v3_zeroflicker"></script>
     <script src="js/music.js?v=20261004_v3_zeroflicker"></script>
-    <script src="js/minigames.js?v=20261004_v3_zeroflicker"></script>
+    <script src="js/minigames.js?v=20261206_collab"></script>
     <!-- Components -->
     <script src="js/components/navbar.js?v=20261102_navfix"></script>
     <script src="js/components/modals.js?v=20261004_v3_zeroflicker"></script>
     <!-- Dashboard -->
-    <script src="js/dashboard/admin-logic.js?v=20261004_v3_zeroflicker"></script>
+    <script src="js/dashboard/admin-logic.js?v=20261206_cal"></script>
     <script src="js/live-editor.js?v=20261004_v3_zeroflicker"></script>
-    <script src="js/app.js?v=20261129_layout"></script>
+    <script src="js/app.js?v=20261206_collab"></script>
     <!-- Modali condivisi ed Access Control ecosistema Prof. Memmo -->
     <script>window.HUB_GAME_ID = "fantaletteratura";</script>
     <script>
@@ -2650,6 +2650,7 @@
         var isPrev = window.location.pathname.indexOf('/preview') !== -1;
         var cdnBase = isPrev ? 'https://prof-memmo.github.io/prof-memmo-gestione-siti/preview/shared/' : 'https://prof-memmo.github.io/prof-memmo-gestione-siti/shared/';
         document.write('<script src="' + cdnBase + 'legal-modal.js?v=20261020_fanta_legal"><\/script>');
+        document.write('<script src="' + cdnBase + 'hub-salute.js?v=20261206_salute"><\/script>');
       })();
     </script>
 </body>

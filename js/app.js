@@ -119,21 +119,24 @@ window.initFantaCountdown = function() {
     const iconEl = pill.querySelector('.fanta-hourglass-icon');
 
     let releasesSchedule = [
-        { id: 'rel_1', number: 1, date: '2026-11-10T08:00:00' },
-        { id: 'rel_2', number: 2, date: '2026-11-24T08:00:00' },
-        { id: 'rel_3', number: 3, date: '2026-12-08T08:00:00' },
-        { id: 'rel_4', number: 4, date: '2026-12-22T08:00:00' },
-        { id: 'rel_5', number: 5, date: '2027-01-12T08:00:00' },
-        { id: 'rel_6', number: 6, date: '2027-01-26T08:00:00' },
-        { id: 'rel_7', number: 7, date: '2027-02-09T08:00:00' },
-        { id: 'rel_8', number: 8, date: '2027-02-23T08:00:00' },
-        { id: 'rel_9', number: 9, date: '2027-03-09T08:00:00' },
-        { id: 'rel_10', number: 10, date: '2027-03-23T08:00:00' },
-        { id: 'rel_11', number: 11, date: '2027-04-06T08:00:00' },
-        { id: 'rel_12', number: 12, date: '2027-04-20T08:00:00' },
-        { id: 'rel_13', number: 13, date: '2027-05-04T08:00:00' },
-        { id: 'rel_14', number: 14, date: '2027-05-18T08:00:00' },
-        { id: 'rel_15', number: 15, date: '2027-06-01T08:00:00' }
+        { id: 'rel_1', number: 1, date: '2027-01-19T08:00:00' },
+        { id: 'rel_2', number: 1, date: '2027-01-26T08:00:00' },
+        { id: 'rel_3', number: 2, date: '2027-02-02T08:00:00' },
+        { id: 'rel_4', number: 2, date: '2027-02-09T08:00:00' },
+        { id: 'rel_5', number: 3, date: '2027-02-16T08:00:00' },
+        { id: 'rel_6', number: 3, date: '2027-02-23T08:00:00' },
+        { id: 'rel_7', number: 4, date: '2027-03-02T08:00:00' },
+        { id: 'rel_8', number: 4, date: '2027-03-09T08:00:00' },
+        { id: 'rel_9', number: 5, date: '2027-03-16T08:00:00' },
+        { id: 'rel_10', number: 5, date: '2027-03-23T08:00:00' },
+        { id: 'rel_11', number: 6, date: '2027-04-06T08:00:00' },
+        { id: 'rel_12', number: 6, date: '2027-04-13T08:00:00' },
+        { id: 'rel_13', number: 7, date: '2027-04-20T08:00:00' },
+        { id: 'rel_14', number: 7, date: '2027-04-27T08:00:00' },
+        { id: 'rel_15', number: 8, date: '2027-05-04T08:00:00' },
+        { id: 'rel_16', number: 8, date: '2027-05-11T08:00:00' },
+        { id: 'rel_17', number: 9, date: '2027-05-18T08:00:00' },
+        { id: 'rel_18', number: 9, date: '2027-05-25T08:00:00' }
     ];
 
     function syncScheduleFromService() {
@@ -2317,12 +2320,15 @@ async function renderProfilo() {
     }
     
     const allTeams = await getAllTeams();
-    const myTeams = allTeams.filter(t => t.ownerEmail === currentUserEmail);
+    const cleanEmailLower = (currentUserEmail || '').toLowerCase().trim();
+    const myTeams = allTeams.filter(t => (t.ownerEmail || '').toLowerCase().trim() === cleanEmailLower);
+    const myTeamKeySet = new Set(myTeams.map(t => t.docId || t.id));
     
-    // Carica anche i team dove il docente è collaboratore
+    // Carica anche i team dove il docente è collaboratore (diretto o via classe hub_classes)
     let collabTeams = [];
     try {
-        collabTeams = await fanta_db.getCollaboratedTeams(currentUserEmail);
+        const fetchedCollab = await fanta_db.getCollaboratedTeams(currentUserEmail);
+        collabTeams = fetchedCollab.filter(t => !myTeamKeySet.has(t.docId || t.id));
     } catch(e) { /* Query non disponibile se non ci sono indici, ignora silenziosamente */ }
 
     const squadreList = document.getElementById('profilo-squadre-list');
@@ -3162,7 +3168,19 @@ async function renderMissioniUtente() {
     // 1. Popola la select delle squadre nel modale (solo squadre scolastiche per Articolo 5)
     const select = document.getElementById('missione-squadra-select');
     const allTeams = await getAllTeams();
-    const myTeams = allTeams.filter(t => t.ownerEmail === currentUserEmail && (t.teamType || (window.getTeamType ? window.getTeamType(t) : 'scuola')) === 'scuola');
+    const cleanEmailLower = (currentUserEmail || '').toLowerCase().trim();
+    const ownedSchoolTeams = allTeams.filter(t => (t.ownerEmail || '').toLowerCase().trim() === cleanEmailLower && (t.teamType || (window.getTeamType ? window.getTeamType(t) : 'scuola')) === 'scuola');
+    let collabSchoolTeams = [];
+    try {
+        const collabAll = await fanta_db.getCollaboratedTeams(currentUserEmail);
+        collabSchoolTeams = collabAll.filter(t => (t.teamType || (window.getTeamType ? window.getTeamType(t) : 'scuola')) === 'scuola');
+    } catch(e) {}
+    const missionTeamMap = new Map();
+    [...ownedSchoolTeams, ...collabSchoolTeams].forEach(t => {
+        const key = t.docId || t.id;
+        if (key && !missionTeamMap.has(key)) missionTeamMap.set(key, t);
+    });
+    const myTeams = Array.from(missionTeamMap.values());
     
     if(select) {
         select.innerHTML = '<option value="">-- Seleziona una squadra scolastica --</option>';
@@ -4175,7 +4193,19 @@ window.presClickHandler = function(e) {
         
         let allTeams = await window.getAllTeams();
         if(window.currentUserEmail !== 'prof.memmo@gmail.com') {
-            allTeams = allTeams.filter(t => t.ownerEmail === window.currentUserEmail || (t.collaboratori && t.collaboratori.includes(window.currentUserEmail)));
+            const cleanEmailLower = (window.currentUserEmail || '').toLowerCase().trim();
+            let collabTeams = [];
+            try {
+                if (window.fanta_db && typeof window.fanta_db.getCollaboratedTeams === 'function') {
+                    collabTeams = await window.fanta_db.getCollaboratedTeams(cleanEmailLower);
+                }
+            } catch(e) {}
+            const collabKeySet = new Set(collabTeams.map(t => t.docId || t.id));
+            allTeams = allTeams.filter(t =>
+                (t.ownerEmail || '').toLowerCase().trim() === cleanEmailLower ||
+                (Array.isArray(t.collaboratori) && t.collaboratori.map(c => String(c || '').toLowerCase().trim()).includes(cleanEmailLower)) ||
+                collabKeySet.has(t.docId || t.id)
+            );
         }
         
         const select = document.getElementById('diva-team-select');

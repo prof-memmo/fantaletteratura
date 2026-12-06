@@ -1055,8 +1055,8 @@ window.renderAdminRegolamento = function() {
 // =========================================================
 window.currentCalendarFilter = 'all';
 window.calendarViewMode = 'grid'; // 'grid' | 'list'
-window.calendarCurrentYear = 2026;
-window.calendarCurrentMonth = 8; // Settembre (0-indexed)
+window.calendarCurrentYear = 2027;
+window.calendarCurrentMonth = 0; // Gennaio (0-indexed)
 
 const CALENDAR_MONTH_NAMES = [
     'Gennaio', 'Febbraio', 'Marzo', 'Aprile', 'Maggio', 'Giugno',
@@ -1431,7 +1431,7 @@ window.generaCalendarioNuovoAnno = async function() {
     }
 
     const startDate = inputDate.value;
-    if (!confirm(`Sei sicuro di voler rigenerare tutte le 18 uscite del Calendario a partire da Martedì ${startDate}?\nLe date verranno aggiornate a cascata ogni 14 giorni per tutte le classi.`)) {
+    if (!confirm(`Sei sicuro di voler rigenerare tutte le 18 uscite del Calendario a partire da Martedì ${startDate}?\nLe date verranno aggiornate a cascata a martedì alternati (14 giorni per singolo campionato) per tutte le classi.`)) {
         return;
     }
 

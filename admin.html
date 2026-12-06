@@ -118,7 +118,7 @@
                 <div style="padding: 0 15px 15px 15px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
                     <div>
                         <h2 style="margin: 0;"><i class="fa-solid fa-calendar-days" style="color: var(--accent-gold);"></i> Calendario Uscite &amp; Validazioni Autori</h2>
-                        <p style="color: var(--text-muted); font-size: 0.85rem; margin-top: 4px;">Le schede e i punteggi degli autori si validano automaticamente alle date previste a partire dal 10 Novembre 2026. Puoi modificare puntualmente ogni data da questo pannello o gestire gli imprevisti dalla tab dedicata.</p>
+                        <p style="color: var(--text-muted); font-size: 0.85rem; margin-top: 4px;">Le schede e i punteggi degli autori si validano automaticamente alle date previste a partire dal 19 Gennaio 2027. Puoi modificare puntualmente ogni data da questo pannello o gestire gli imprevisti dalla tab dedicata.</p>
                     </div>
                     <button class="btn btn-secondary" style="font-size: 0.8rem; padding: 6px 14px; border-radius: 12px;" onclick="window.renderAdminCalendario()"><i class="fa-solid fa-rotate"></i> Ricarica</button>
                 </div>
@@ -147,7 +147,7 @@
                     <div id="admin-calendar-month-wrapper">
                         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; background: rgba(255,255,255,0.03); padding: 8px 15px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.08);">
                             <button class="btn btn-secondary" style="width: auto; padding: 6px 14px; font-size: 0.82rem; margin: 0;" onclick="window.prevCalendarMonth()"><i class="fa-solid fa-chevron-left"></i> Mese Prec.</button>
-                            <div id="admin-calendar-month-title" style="font-size: 1.15rem; font-weight: 800; color: var(--accent-gold); letter-spacing: 0.5px; text-transform: capitalize;">Settembre 2026</div>
+                            <div id="admin-calendar-month-title" style="font-size: 1.15rem; font-weight: 800; color: var(--accent-gold); letter-spacing: 0.5px; text-transform: capitalize;">Gennaio 2027</div>
                             <button class="btn btn-secondary" style="width: auto; padding: 6px 14px; font-size: 0.82rem; margin: 0;" onclick="window.nextCalendarMonth()">Mese Succ. <i class="fa-solid fa-chevron-right"></i></button>
                         </div>
 
@@ -404,7 +404,7 @@
                         <div style="display: flex; align-items: flex-end; gap: 12px; flex-wrap: wrap;">
                             <div>
                                 <label style="font-size: 0.78rem; color: var(--text-muted); display: block; margin-bottom: 4px;">Data Primo Martedì di Avvio:</label>
-                                <input type="date" id="input-smart-calendar-start" class="input-control" value="2026-11-10" style="width: auto; font-family: monospace; padding: 7px 12px;">
+                                <input type="date" id="input-smart-calendar-start" class="input-control" value="2027-01-19" style="width: auto; font-family: monospace; padding: 7px 12px;">
                             </div>
                             <button type="button" class="btn" style="background: var(--accent-gold); color: var(--bg-dark); font-weight: bold; width: auto; padding: 9px 18px; font-size: 0.85rem; border: none; cursor: pointer; border-radius: 8px;" onclick="window.generaCalendarioNuovoAnno()">
                                 <i class="fa-solid fa-wand-magic-sparkles"></i> Genera Calendario Nuovo Anno
@@ -1037,8 +1037,8 @@
     </div>
 
     <!-- Scripts -->
-    <script src="js/data.js?v=20261004_v3_zeroflicker"></script>
-    <script src="js/services/calendar-service.js?v=20261004_v3_zeroflicker"></script>
+    <script src="js/data.js?v=20261206_cal"></script>
+    <script src="js/services/calendar-service.js?v=20261206_cal"></script>
     <script src="js/services/imprevisti-service.js?v=20261004_v3_zeroflicker"></script>
     <script src="js/services/rules-service.js?v=20261004_v3_zeroflicker"></script>
     <script src="js/services/miniguida-service.js?v=20261004_v3_zeroflicker"></script>
@@ -1048,7 +1048,7 @@
     <script src="js/components/navbar.js?v=20261004_v3_zeroflicker"></script>
     <script src="js/components/modals.js?v=20261004_v3_zeroflicker"></script>
     <!-- Dashboard -->
-    <script src="js/dashboard/admin-logic.js?v=20261004_v3_zeroflicker"></script>
+    <script src="js/dashboard/admin-logic.js?v=20261206_cal"></script>
     <script>
         window.renderAdminMiniguida = function() {
             if (window.FantaMiniguidaService) {
@@ -1058,9 +1058,10 @@
     </script>
     <!-- Live Editor -->
     <script src="js/live-editor.js?v=20261004_v3_zeroflicker"></script>
-    <script src="js/app.js?v=20261004_v3_zeroflicker"></script>
+    <script src="js/app.js?v=20261206_cal"></script>
     <!-- Modali condivisi ed Access Control ecosistema Prof. Memmo -->
     <script>window.HUB_GAME_ID = "fantaletteratura";</script>
     <script src="https://prof-memmo.github.io/prof-memmo-gestione-siti/shared/hub-subscription-guard.js?v=20261004_v3_zeroflicker"></script>
+    <script>(function(){var p=window.location.pathname.indexOf('/preview')!==-1;var b=p?'https://prof-memmo.github.io/prof-memmo-gestione-siti/preview/shared/':'https://prof-memmo.github.io/prof-memmo-gestione-siti/shared/';document.write('<script src="'+b+'hub-salute.js?v=20261206_salute"><\/script>');})();</script>
 </body>
 </html>

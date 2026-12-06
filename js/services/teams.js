@@ -205,11 +205,84 @@ window.fanta_db.removeCollaboratore = async (teamId, email) => {
 };
 
 window.fanta_db.getCollaboratedTeams = async (email, includeArchived = false) => {
-    const snapshot = await window.db.collection('fanta_teams')
-        .where("collaboratori", "array-contains", email.toLowerCase()).get();
-    const teams = snapshot.docs.map(doc => window.fanta_db.mapTeamDoc(doc));
-    if (!includeArchived) {
-        return teams.filter(t => t.status !== 'archived' && !t.archivedYear);
+    const cleanEmail = String(email || '').toLowerCase().trim();
+    if (!cleanEmail) return [];
+
+    const uid = (window.auth && window.auth.currentUser && window.auth.currentUser.uid) ? window.auth.currentUser.uid : '';
+    const teamMap = new Map();
+    const addTeam = (t) => {
+        if (!t) return;
+        if (!includeArchived && (t.status === 'archived' || !!t.archivedYear)) return;
+        const key = t.docId || t.id;
+        if (key && !teamMap.has(key)) {
+            teamMap.set(key, t);
+        }
+    };
+
+    // 1. Retrocompatibilità: squadre dove l'email è direttamente in fanta_teams.collaboratori
+    try {
+        const snapshot = await window.db.collection('fanta_teams')
+            .where("collaboratori", "array-contains", cleanEmail).get();
+        snapshot.docs.forEach(doc => addTeam(window.fanta_db.mapTeamDoc(doc)));
+    } catch (e) {
+        console.warn("getCollaboratedTeams legacy query error:", e);
     }
-    return teams;
+
+    // 2. Ecosistema Hub: squadre legate alle classi hub_classes/classes in cui il docente è titolare o collaboratore
+    try {
+        const classQueries = [
+            window.db.collection('hub_classes').where('collaboratori', 'array-contains', cleanEmail).get().catch(() => ({ docs: [] })),
+            window.db.collection('hub_classes').where('teacherEmail', '==', cleanEmail).get().catch(() => ({ docs: [] })),
+            window.db.collection('classes').where('collaboratori', 'array-contains', cleanEmail).get().catch(() => ({ docs: [] })),
+            window.db.collection('classes').where('teacherEmail', '==', cleanEmail).get().catch(() => ({ docs: [] }))
+        ];
+        if (uid) {
+            classQueries.push(window.db.collection('hub_classes').where('teacherId', '==', uid).get().catch(() => ({ docs: [] })));
+            classQueries.push(window.db.collection('hub_classes').where('teacherIds', 'array-contains', uid).get().catch(() => ({ docs: [] })));
+            classQueries.push(window.db.collection('classes').where('teacherId', '==', uid).get().catch(() => ({ docs: [] })));
+            classQueries.push(window.db.collection('classes').where('teacherIds', 'array-contains', uid).get().catch(() => ({ docs: [] })));
+        }
+
+        const classSnaps = await Promise.all(classQueries);
+        const classIds = new Set();
+        const classCodes = new Set();
+        classSnaps.forEach(snap => {
+            if (snap && snap.docs) {
+                snap.docs.forEach(d => {
+                    const cData = d.data() || {};
+                    if (cData.eliminata === true || cData.isDeleted === true) return;
+                    classIds.add(d.id);
+                    const cCode = String(cData.code || cData.classCode || '').trim().toUpperCase();
+                    if (cCode) classCodes.add(cCode);
+                });
+            }
+        });
+
+        const teamQueries = [];
+        classIds.forEach(cid => {
+            teamQueries.push(window.db.collection('fanta_teams').where('classId', '==', cid).get().catch(() => ({ docs: [] })));
+        });
+        classCodes.forEach(code => {
+            teamQueries.push(window.db.collection('fanta_teams').where('classCode', '==', code).get().catch(() => ({ docs: [] })));
+        });
+
+        if (teamQueries.length > 0) {
+            const teamSnaps = await Promise.all(teamQueries);
+            teamSnaps.forEach(snap => {
+                if (snap && snap.docs) {
+                    snap.docs.forEach(doc => {
+                        const team = window.fanta_db.mapTeamDoc(doc);
+                        const teamOwner = String(team.ownerEmail || '').toLowerCase().trim();
+                        if (teamOwner !== cleanEmail) {
+                            addTeam(team);
+                        }
+                    });
+                }
+            });
+        }
+    } catch (e) {
+        console.warn("getCollaboratedTeams hub_classes resolution error:", e);
+    }
+
+    return Array.from(teamMap.values());
 };

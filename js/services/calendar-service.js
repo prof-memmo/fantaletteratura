@@ -233,6 +233,29 @@ window.CalendarService = {
         }
     },
 
+    _getEasterTuesdayString(year) {
+        // Calcolo Domenica di Pasqua (algoritmo gregoriano di Meeus/Jones/Butcher) + 2 giorni = Martedì di Pasqua
+        const a = year % 19;
+        const b = Math.floor(year / 100);
+        const c = year % 100;
+        const d = Math.floor(b / 4);
+        const e = b % 4;
+        const f = Math.floor((b + 8) / 25);
+        const g = Math.floor((b - f + 1) / 3);
+        const h = (19 * a + b - d - g + 15) % 30;
+        const i = Math.floor(c / 4);
+        const k = c % 4;
+        const l = (32 + 2 * e + 2 * i - h - k) % 7;
+        const m = Math.floor((a + 11 * h + 22 * l) / 451);
+        const month = Math.floor((h + l - 7 * m + 114) / 31);
+        const day = ((h + l - 7 * m + 114) % 31) + 1;
+        const easterTue = new Date(year, month - 1, day + 2, 12, 0, 0);
+        const y = easterTue.getFullYear();
+        const mo = String(easterTue.getMonth() + 1).padStart(2, '0');
+        const da = String(easterTue.getDate()).padStart(2, '0');
+        return `${y}-${mo}-${da}`;
+    },
+
     async generateScheduleForSchoolYear(startDateStr) {
         if (!startDateStr) throw new Error("Data di inizio non valida.");
         
@@ -240,15 +263,29 @@ window.CalendarService = {
         if (baseReleases.length === 0) throw new Error("Nessuna uscita configurata.");
 
         const startParts = startDateStr.split('-').map(Number);
+        const startMonth = startParts[1];
+        const isSecondTermStart = startMonth >= 1 && startMonth <= 3;
+        const easterYear = isSecondTermStart ? startParts[0] : (startParts[0] + 1);
+        const easterTuesdayStr = this._getEasterTuesdayString(easterYear);
+
         let curDate = new Date(startParts[0], startParts[1] - 1, startParts[2], 12, 0, 0);
 
         const newOverrides = {};
 
         baseReleases.forEach((rel, index) => {
-            const y = curDate.getFullYear();
-            const m = String(curDate.getMonth() + 1).padStart(2, '0');
-            const d = String(curDate.getDate()).padStart(2, '0');
-            const dateFormatted = `${y}-${m}-${d}`;
+            // Salta automaticamente il martedì delle vacanze di Pasqua
+            let y = curDate.getFullYear();
+            let m = String(curDate.getMonth() + 1).padStart(2, '0');
+            let d = String(curDate.getDate()).padStart(2, '0');
+            let dateFormatted = `${y}-${m}-${d}`;
+
+            if (isSecondTermStart && dateFormatted === easterTuesdayStr) {
+                curDate.setDate(curDate.getDate() + 7);
+                y = curDate.getFullYear();
+                m = String(curDate.getMonth() + 1).padStart(2, '0');
+                d = String(curDate.getDate()).padStart(2, '0');
+                dateFormatted = `${y}-${m}-${d}`;
+            }
 
             newOverrides[rel.id] = {
                 date: dateFormatted,
@@ -256,8 +293,9 @@ window.CalendarService = {
                 blocked: false
             };
 
-            // Cadenza: 14 giorni da novembre a fine aprile (uscite 1-13), poi sprint settimanale di 7 giorni a maggio per le ultime uscite fino alla chiusura del 1° giugno
-            const stepDays = (index >= 12) ? 7 : 14;
+            // Cadenza: 7 giorni a martedì alternati (14 giorni per singolo campionato) se avvio nel 2° quadrimestre (Gen-Mar),
+            // oppure 14 giorni da autunno a fine aprile + sprint settimanale a maggio se avvio autunnale (Set-Dic)
+            const stepDays = isSecondTermStart ? 7 : ((index >= 12) ? 7 : 14);
             curDate.setDate(curDate.getDate() + stepDays);
         });
 
