@@ -2320,12 +2320,15 @@ async function renderProfilo() {
     }
     
     const allTeams = await getAllTeams();
-    const myTeams = allTeams.filter(t => t.ownerEmail === currentUserEmail);
+    const cleanEmailLower = (currentUserEmail || '').toLowerCase().trim();
+    const myTeams = allTeams.filter(t => (t.ownerEmail || '').toLowerCase().trim() === cleanEmailLower);
+    const myTeamKeySet = new Set(myTeams.map(t => t.docId || t.id));
     
-    // Carica anche i team dove il docente è collaboratore
+    // Carica anche i team dove il docente è collaboratore (diretto o via classe hub_classes)
     let collabTeams = [];
     try {
-        collabTeams = await fanta_db.getCollaboratedTeams(currentUserEmail);
+        const fetchedCollab = await fanta_db.getCollaboratedTeams(currentUserEmail);
+        collabTeams = fetchedCollab.filter(t => !myTeamKeySet.has(t.docId || t.id));
     } catch(e) { /* Query non disponibile se non ci sono indici, ignora silenziosamente */ }
 
     const squadreList = document.getElementById('profilo-squadre-list');
@@ -3165,7 +3168,19 @@ async function renderMissioniUtente() {
     // 1. Popola la select delle squadre nel modale (solo squadre scolastiche per Articolo 5)
     const select = document.getElementById('missione-squadra-select');
     const allTeams = await getAllTeams();
-    const myTeams = allTeams.filter(t => t.ownerEmail === currentUserEmail && (t.teamType || (window.getTeamType ? window.getTeamType(t) : 'scuola')) === 'scuola');
+    const cleanEmailLower = (currentUserEmail || '').toLowerCase().trim();
+    const ownedSchoolTeams = allTeams.filter(t => (t.ownerEmail || '').toLowerCase().trim() === cleanEmailLower && (t.teamType || (window.getTeamType ? window.getTeamType(t) : 'scuola')) === 'scuola');
+    let collabSchoolTeams = [];
+    try {
+        const collabAll = await fanta_db.getCollaboratedTeams(currentUserEmail);
+        collabSchoolTeams = collabAll.filter(t => (t.teamType || (window.getTeamType ? window.getTeamType(t) : 'scuola')) === 'scuola');
+    } catch(e) {}
+    const missionTeamMap = new Map();
+    [...ownedSchoolTeams, ...collabSchoolTeams].forEach(t => {
+        const key = t.docId || t.id;
+        if (key && !missionTeamMap.has(key)) missionTeamMap.set(key, t);
+    });
+    const myTeams = Array.from(missionTeamMap.values());
     
     if(select) {
         select.innerHTML = '<option value="">-- Seleziona una squadra scolastica --</option>';
@@ -4178,7 +4193,19 @@ window.presClickHandler = function(e) {
         
         let allTeams = await window.getAllTeams();
         if(window.currentUserEmail !== 'prof.memmo@gmail.com') {
-            allTeams = allTeams.filter(t => t.ownerEmail === window.currentUserEmail || (t.collaboratori && t.collaboratori.includes(window.currentUserEmail)));
+            const cleanEmailLower = (window.currentUserEmail || '').toLowerCase().trim();
+            let collabTeams = [];
+            try {
+                if (window.fanta_db && typeof window.fanta_db.getCollaboratedTeams === 'function') {
+                    collabTeams = await window.fanta_db.getCollaboratedTeams(cleanEmailLower);
+                }
+            } catch(e) {}
+            const collabKeySet = new Set(collabTeams.map(t => t.docId || t.id));
+            allTeams = allTeams.filter(t =>
+                (t.ownerEmail || '').toLowerCase().trim() === cleanEmailLower ||
+                (Array.isArray(t.collaboratori) && t.collaboratori.map(c => String(c || '').toLowerCase().trim()).includes(cleanEmailLower)) ||
+                collabKeySet.has(t.docId || t.id)
+            );
         }
         
         const select = document.getElementById('diva-team-select');

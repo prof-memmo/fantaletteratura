@@ -8621,12 +8621,22 @@
             const userEmail = (window.currentUserEmail || (window.auth && window.auth.currentUser && window.auth.currentUser.email) || '').toLowerCase();
             const allTeams = window.fanta_db ? await window.fanta_db.getTeams('all', false) : [];
             
+            let collabKeySet = new Set();
+            if (userEmail && userEmail !== 'prof.memmo@gmail.com' && window.fanta_db && typeof window.fanta_db.getCollaboratedTeams === 'function') {
+                try {
+                    const collabTeams = await window.fanta_db.getCollaboratedTeams(userEmail, false);
+                    collabTeams.forEach(ct => {
+                        if (ct && (ct.docId || ct.id)) collabKeySet.add(ct.docId || ct.id);
+                    });
+                } catch (e) {}
+            }
+
             const myTeams = (userEmail === 'prof.memmo@gmail.com')
                 ? allTeams
                 : allTeams.filter(t => {
                     const owner = (t.ownerEmail || '').toLowerCase();
                     const coll = Array.isArray(t.collaboratori) ? t.collaboratori.map(c => (c || '').toLowerCase()) : [];
-                    return owner === userEmail || coll.includes(userEmail);
+                    return owner === userEmail || coll.includes(userEmail) || collabKeySet.has(t.docId || t.id);
                 });
             
             if (myTeams.length === 0) {
