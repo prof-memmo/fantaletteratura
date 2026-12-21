@@ -8548,6 +8548,7 @@
 
   function getData(missionId) {
       const sitMap = (typeof window !== 'undefined' && window.FANTA_SITUAZIONI_QUIZ) ? window.FANTA_SITUAZIONI_QUIZ : {};
+      const clozeSigMap = (typeof window !== 'undefined' && window.FANTA_CLOZE_SIGNIFICATO) ? window.FANTA_CLOZE_SIGNIFICATO : {};
       if (missionId === 'mixed') {
           // Build mixed data dynamically from MISSION_DATA
           let mixedData = {
@@ -8573,6 +8574,11 @@
                   mixedData.quiz.push(...sitMap[sid].map(shuffleQuizOptions));
               }
           }
+          for (let cid in clozeSigMap) {
+              if (Array.isArray(clozeSigMap[cid])) {
+                  mixedData.cloze.push(...clozeSigMap[cid]);
+              }
+          }
           
           // Shuffle them so it's really random
           const shuffle = (array) => {
@@ -8591,10 +8597,12 @@
       }
       const base = MISSION_DATA[missionId] || DEFAULT_DATA;
       const sitQuestions = Array.isArray(sitMap[missionId]) ? sitMap[missionId].map(shuffleQuizOptions) : [];
-      if (sitQuestions.length > 0) {
+      const extraCloze = Array.isArray(clozeSigMap[missionId]) ? clozeSigMap[missionId] : [];
+      if (sitQuestions.length > 0 || extraCloze.length > 0) {
           return {
               ...base,
-              quiz: [...sitQuestions, ...(base.quiz || [])]
+              quiz: sitQuestions.length > 0 ? [...sitQuestions, ...(base.quiz || [])] : (base.quiz || []),
+              cloze: extraCloze.length > 0 ? [...extraCloze, ...(base.cloze || [])] : (base.cloze || [])
           };
       }
       return base;
@@ -9784,8 +9792,34 @@
       const pool = data.versi && data.versi.length ? data.versi : DEFAULT_DATA.versi;
       const ex = pool[Math.floor(Math.random() * pool.length)];
       const shuffled = [...ex.lines].sort(() => Math.random() - 0.5);
-      versiState = { ex: { ...ex, hint: ex.hint || ex.title || 'Riordina i versi nell\'ordine poetico originale.' }, shuffled, ordered: [], remaining: [...shuffled] };
+      const bonusMap = (typeof window !== 'undefined' && window.FANTA_VERSI_BONUS) ? window.FANTA_VERSI_BONUS : {};
+      const rawBonus = bonusMap[currentMissionId] || bonusMap._default || null;
+      let bonus = null;
+      if (rawBonus && Array.isArray(rawBonus.opzioni)) {
+        const arr = rawBonus.opzioni.map((text, idx) => ({ text, isCorrect: idx === rawBonus.a }));
+        for (let i = arr.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [arr[i], arr[j]] = [arr[j], arr[i]];
+        }
+        bonus = {
+          domanda: rawBonus.domanda,
+          opzioni: arr.map(x => x.text),
+          a: arr.findIndex(x => x.isCorrect),
+          explain: rawBonus.explain || '',
+          answered: false,
+          correct: false
+        };
+      }
+      versiState = { ex: { ...ex, hint: ex.hint || ex.title || 'Riordina i versi nell\'ordine poetico originale.' }, shuffled, ordered: [], remaining: [...shuffled], bonus };
       this.renderVersi(container);
+    },
+
+    answerVersiBonus: function(selectedIdx) {
+      if (!versiState.bonus || versiState.bonus.answered) return;
+      versiState.bonus.answered = true;
+      versiState.bonus.correct = (selectedIdx === versiState.bonus.a);
+      const c = document.getElementById('minigame-content');
+      if (c) this.renderVersi(c);
     },
 
     renderVersi: function(container) {
@@ -9816,10 +9850,39 @@
       let resultHtml = '';
       if (isComplete) {
         if (isCorrect) {
+          let bonusHtml = '';
+          let rewardXp = 30;
+          if (s.bonus) {
+            if (!s.bonus.answered) {
+              const bOpts = s.bonus.opzioni.map((opt, idx) => `
+                <button type="button" class="btn btn-secondary" style="display:block; width:100%; text-align:left; margin-bottom:8px; padding:10px 14px; font-size:0.88rem; white-space:normal; height:auto; line-height:1.35; border-radius:8px; background:rgba(15,23,42,0.75) !important;" onclick="EroiMinigames.answerVersiBonus(${idx})">
+                  <strong style="color:#f5c53c; margin-right:6px;">${String.fromCharCode(65 + idx)}.</strong> ${opt}
+                </button>
+              `).join('');
+              bonusHtml = `
+                <div style="margin-top:14px; padding:14px; border-radius:10px; background:rgba(245,197,60,0.08); border:1px solid rgba(245,197,60,0.35); text-align:left;">
+                  <div style="font-size:0.78rem; font-weight:800; color:#f5c53c; text-transform:uppercase; margin-bottom:6px;">✨ Domanda Bonus Significato (+10 pt extra automatici)</div>
+                  <div style="font-size:0.95rem; font-weight:700; color:#ffffff; margin-bottom:10px;">${s.bonus.domanda}</div>
+                  ${bOpts}
+                </div>
+              `;
+            } else {
+              if (s.bonus.correct) rewardXp = 40;
+              bonusHtml = `
+                <div style="margin-top:12px; padding:12px; border-radius:10px; background:${s.bonus.correct ? 'rgba(22,163,74,0.18)' : 'rgba(245,158,11,0.16)'}; border:1px solid ${s.bonus.correct ? '#16a34a' : '#f59e0b'}; text-align:left;">
+                  <div style="font-weight:700; color:${s.bonus.correct ? '#4ade80' : '#fbbf24'}; margin-bottom:4px;">
+                    ${s.bonus.correct ? '✅ Bonus significato conquistato! (+10 pt extra)' : '💡 Chiave di lettura della strofa:'}
+                  </div>
+                  <div style="font-size:0.88rem; color:#e2e8f0; line-height:1.45;">${s.bonus.explain}</div>
+                </div>
+              `;
+            }
+          }
           resultHtml = `<div style="background:rgba(22,163,74,0.15); border:1px solid #16a34a; border-radius:12px; padding:16px; text-align:center; margin-top:14px;">
             <div style="color:#16a34a; font-weight:bold; font-size:1.15rem; font-family:var(--font-heading);">🏆 Eccellente! Versi nell'ordine corretto!</div>
             <div style="font-size:0.85rem; color:var(--text-muted); margin-top:5px;"><em>${s.ex.title}</em></div>
-            <button class="btn" style="margin-top:12px; width:auto; padding:8px 20px;" onclick="EroiMinigames.rewardAndNext('versi',30,15)">Nuovo componimento</button>
+            ${bonusHtml}
+            <button class="btn" style="margin-top:12px; width:auto; padding:8px 20px;" onclick="EroiMinigames.rewardAndNext('versi',${rewardXp},15)">Nuovo componimento</button>
           </div>`;
         } else {
           resultHtml = `<div style="background:rgba(245,158,11,0.12); border:1px solid #f59e0b; border-radius:12px; padding:14px; margin-top:14px; text-align:center;">
