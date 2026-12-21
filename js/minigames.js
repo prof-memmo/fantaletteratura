@@ -8882,7 +8882,8 @@
         crittografia: '🔐 Crittografia in Codice',
         indovinello: '💡 Indovinello Letterario',
         anagramma: '🔤 Anagrammi & Sciarade',
-        differenze: '🔍 Trova le Differenze'
+        differenze: '🔍 Trova le Differenze',
+        difendi: '🛡️ Difendi il tuo Autore'
       };
       title.innerHTML = `<span style="color:#f5c53c;">${this.isMancheMode ? '🏆 MANCHE COMPLETA - ' : ''}${typeLabels[type] || type}</span> ${topicBadge}`;
 
@@ -8899,6 +8900,7 @@
         case 'indovinello': this.initIndovinello(content, data, currentMissionId); break;
         case 'anagramma': this.initAnagramma(content, data, currentMissionId); break;
         case 'differenze': this.initDifferenze(content, data, currentMissionId); break;
+        case 'difendi':   this.initDifendi(content, currentMissionId); break;
       }
     },
 
@@ -9194,6 +9196,124 @@
         this.quizState._answered = false;
         this.quizState.current++;
         this.renderQuizQuestion(document.getElementById('minigame-content'));
+    },
+
+    // =====================================================
+    // 5B. DIFENDI IL TUO AUTORE (100% AUTOMATICO A 2 PASSI)
+    // =====================================================
+    difendiState: {},
+
+    initDifendi: function(container, missionId) {
+        const all = (typeof window !== 'undefined' && Array.isArray(window.FANTA_DIFENDI_DATA)) ? window.FANTA_DIFENDI_DATA : [];
+        if (all.length === 0) {
+            container.innerHTML = '<p style="text-align:center; padding:20px; color:var(--text-muted);">Nessuna sfida Difendi il tuo Autore disponibile.</p>';
+            return;
+        }
+        const activeMode = (typeof window !== 'undefined' && window.currentGameMode) ? String(window.currentGameMode).toLowerCase() : '';
+        let pool = [];
+        if (missionId && missionId !== 'mixed') {
+            pool = all.filter(item => item.authorId === missionId);
+        }
+        if (pool.length === 0 && activeMode && activeMode !== 'all') {
+            pool = all.filter(item => item.campionato === activeMode);
+        }
+        if (pool.length === 0) pool = all;
+
+        const chosen = pool[Math.floor(Math.random() * pool.length)];
+        const shuffleOpts = (step) => {
+            const arr = step.opzioni.map((text, idx) => ({ text, isCorrect: idx === step.a }));
+            for (let i = arr.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [arr[i], arr[j]] = [arr[j], arr[i]];
+            }
+            return { domanda: step.domanda, opzioni: arr.map(x => x.text), a: arr.findIndex(x => x.isCorrect) };
+        };
+
+        this.difendiState = {
+            item: chosen,
+            p1: shuffleOpts(chosen.passo1),
+            p2: shuffleOpts(chosen.passo2),
+            step: 1,
+            ok1: false,
+            ok2: false
+        };
+        this.renderDifendi(container);
+    },
+
+    renderDifendi: function(container) {
+        const st = this.difendiState;
+        const item = st.item;
+        const campLabels = { terze: 'Classi Terze', seconde: 'Classi Seconde', internazionale: 'Internazionale' };
+        const campBadge = campLabels[item.campionato] || item.campionato;
+
+        const headerHtml = `
+            <div style="background:rgba(16,185,129,0.1); border:1px solid rgba(16,185,129,0.35); border-radius:12px; padding:14px 16px; margin-bottom:16px;">
+                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:6px;">
+                    <span style="font-size:0.78rem; font-weight:800; color:#34d399; text-transform:uppercase; letter-spacing:0.6px;">🛡️ ${item.authorName} • ${item.tema}</span>
+                    <span style="font-size:0.72rem; background:rgba(255,255,255,0.08); color:#e2e8f0; padding:2px 8px; border-radius:10px; font-weight:600;">${campBadge}</span>
+                </div>
+                <p style="margin:0; font-size:0.92rem; color:#f8fafc; line-height:1.45;">${item.contesto}</p>
+            </div>
+        `;
+
+        if (st.step === 1 || st.step === 2) {
+            const cur = st.step === 1 ? st.p1 : st.p2;
+            const stepLabel = st.step === 1 ? 'Passo 1 di 2 • Scegli la Tesi' : 'Passo 2 di 2 • Scegli la Prova Testuale';
+            const handler = st.step === 1 ? 'answerDifendiStep1' : 'answerDifendiStep2';
+            const optsHtml = cur.opzioni.map((opt, idx) => `
+                <button type="button" class="btn btn-secondary" style="display:block; width:100%; text-align:left; margin-bottom:10px; padding:12px 16px; font-size:0.94rem; white-space:normal; height:auto; line-height:1.4; border-radius:10px; background:rgba(35,40,25,0.75) !important;" onclick="EroiMinigames.${handler}(${idx})">
+                    <span style="display:inline-block; width:24px; height:24px; line-height:22px; text-align:center; border-radius:50%; background:rgba(16,185,129,0.2); border:1px solid #10b981; color:#f8fafc; font-size:0.75rem; margin-right:8px; font-weight:bold;">${String.fromCharCode(65 + idx)}</span>
+                    ${opt}
+                </button>
+            `).join('');
+
+            container.innerHTML = `
+                <div style="max-width:740px; margin:0 auto;">
+                    ${headerHtml}
+                    <div style="font-size:0.8rem; color:#f5c53c; font-weight:800; text-transform:uppercase; letter-spacing:0.8px; margin-bottom:8px;">${stepLabel}</div>
+                    <h3 style="color:#ffffff; font-size:1.1rem; margin:0 0 14px 0; line-height:1.4;">${cur.domanda}</h3>
+                    <div>${optsHtml}</div>
+                </div>
+            `;
+            return;
+        }
+
+        const correctCount = (st.ok1 ? 1 : 0) + (st.ok2 ? 1 : 0);
+        const points = this.isMancheMode
+            ? (correctCount === 2 ? 5 : (correctCount === 1 ? 2 : 0))
+            : (correctCount === 2 ? 3 : (correctCount === 1 ? 1 : 0));
+
+        container.innerHTML = `
+            <div style="max-width:680px; margin:0 auto; text-align:center;">
+                ${headerHtml}
+                <div style="background:rgba(255,255,255,0.04); border:1px solid ${correctCount === 2 ? '#16a34a' : (correctCount === 1 ? '#f59e0b' : '#ef4444')}; border-radius:14px; padding:18px; margin-bottom:16px;">
+                    <h3 style="margin:0 0 10px 0; font-size:1.35rem; color:${correctCount === 2 ? '#4ade80' : (correctCount === 1 ? '#fbbf24' : '#f87171')};">
+                        ${correctCount === 2 ? '🏆 Difesa Perfetta!' : (correctCount === 1 ? '👍 Buona Difesa (1 passo su 2)' : '💡 Difesa da perfezionare')}
+                    </h3>
+                    <div style="display:flex; justify-content:center; gap:12px; flex-wrap:wrap; margin-bottom:12px; font-size:0.88rem;">
+                        <span style="padding:4px 10px; border-radius:8px; background:${st.ok1 ? 'rgba(22,163,74,0.2)' : 'rgba(239,68,68,0.2)'}; color:${st.ok1 ? '#4ade80' : '#fca5a5'}; font-weight:700;">${st.ok1 ? '✅ Tesi centrata' : '❌ Tesi non centrata'}</span>
+                        <span style="padding:4px 10px; border-radius:8px; background:${st.ok2 ? 'rgba(22,163,74,0.2)' : 'rgba(239,68,68,0.2)'}; color:${st.ok2 ? '#4ade80' : '#fca5a5'}; font-weight:700;">${st.ok2 ? '✅ Prova testuale corretta' : '❌ Prova da rivedere'}</span>
+                    </div>
+                    <p style="margin:0 0 12px 0; font-size:0.95rem; color:#e2e8f0; line-height:1.5;">${item.sintesi}</p>
+                    <div style="font-size:1.3rem; font-weight:800; color:#f5c53c;">Punti assegnati in automatico: +${points} pt</div>
+                </div>
+                <button type="button" class="btn" style="width:auto; padding:10px 24px; border-radius:10px;" onclick="EroiMinigames.rewardAndNext('difendi', ${points}, 0)">Continua →</button>
+            </div>
+        `;
+    },
+
+    answerDifendiStep1: function(idx) {
+        this.difendiState.ok1 = (idx === this.difendiState.p1.a);
+        this.difendiState.step = 2;
+        const c = document.getElementById('minigame-content');
+        if (c) this.renderDifendi(c);
+    },
+
+    answerDifendiStep2: function(idx) {
+        this.difendiState.ok2 = (idx === this.difendiState.p2.a);
+        this.difendiState.step = 3;
+        const c = document.getElementById('minigame-content');
+        if (c) this.renderDifendi(c);
     },
     
     endQuiz: function(container) {
