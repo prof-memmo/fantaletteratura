@@ -8532,7 +8532,22 @@
     ]
   };
 
+  function shuffleQuizOptions(item) {
+      if (!item || !Array.isArray(item.o) || item.o.length < 2) return item;
+      const indexed = item.o.map((text, idx) => ({ text, isCorrect: idx === item.a }));
+      for (let i = indexed.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [indexed[i], indexed[j]] = [indexed[j], indexed[i]];
+      }
+      return {
+          ...item,
+          o: indexed.map(x => x.text),
+          a: indexed.findIndex(x => x.isCorrect)
+      };
+  }
+
   function getData(missionId) {
+      const sitMap = (typeof window !== 'undefined' && window.FANTA_SITUAZIONI_QUIZ) ? window.FANTA_SITUAZIONI_QUIZ : {};
       if (missionId === 'mixed') {
           // Build mixed data dynamically from MISSION_DATA
           let mixedData = {
@@ -8553,6 +8568,11 @@
                   if(MISSION_DATA[aid].quiz) mixedData.quiz.push(...MISSION_DATA[aid].quiz);
               }
           }
+          for (let sid in sitMap) {
+              if (Array.isArray(sitMap[sid])) {
+                  mixedData.quiz.push(...sitMap[sid].map(shuffleQuizOptions));
+              }
+          }
           
           // Shuffle them so it's really random
           const shuffle = (array) => {
@@ -8569,7 +8589,15 @@
           
           return mixedData;
       }
-      return MISSION_DATA[missionId] || DEFAULT_DATA;
+      const base = MISSION_DATA[missionId] || DEFAULT_DATA;
+      const sitQuestions = Array.isArray(sitMap[missionId]) ? sitMap[missionId].map(shuffleQuizOptions) : [];
+      if (sitQuestions.length > 0) {
+          return {
+              ...base,
+              quiz: [...sitQuestions, ...(base.quiz || [])]
+          };
+      }
+      return base;
   }
 
   // =====================================================
@@ -9042,6 +9070,7 @@
         this.quizState.questions = pool.slice(0, 10);
         this.quizState.current = 0;
         this.quizState.score = 0;
+        this.quizState._answered = false;
         
         this.renderQuizQuestion(container);
     },
@@ -9086,6 +9115,7 @@
                     <h3 style="color:#fff; font-size:1.15rem; margin:0; line-height:1.45; font-family:var(--font-heading);">${qData.q} ${editBtn}</h3>
                 </div>
                 <div id="quiz-options-wrapper">${optionsHtml}</div>
+                <div id="quiz-feedback-box" style="display:none; margin-top:12px;"></div>
                 <div style="display:flex; gap:10px; flex-wrap:wrap; margin-top:14px;">
                     <button class="btn btn-secondary" style="background:rgba(245,197,60,0.15); border:1px solid #f5c53c; color:#f5c53c; font-weight:600;" onclick="EroiMinigames.hintQuiz()"><i class="fa-solid fa-lightbulb"></i> Aiuto 50:50</button>
                     <button class="btn btn-secondary" style="background:rgba(255,255,255,0.05); color:#aaa;" onclick="EroiMinigames.skipQuizQuestion()"><i class="fa-solid fa-forward-step"></i> Passa Domanda</button>
@@ -9116,15 +9146,52 @@
 
     skipQuizQuestion: function() {
         if (window.showToast) window.showToast('Domanda saltata.', 'info');
+        this.quizState._answered = false;
         this.quizState.current++;
         this.renderQuizQuestion(document.getElementById('minigame-content'));
     },
     
     answerQuiz: function(selectedIdx) {
         const qData = this.quizState.questions[this.quizState.current];
-        if (selectedIdx === qData.a) {
+        if (!qData || this.quizState._answered) return;
+        const isCorrect = (selectedIdx === qData.a);
+        if (isCorrect) {
             this.quizState.score++;
         }
+        if (qData.explain) {
+            this.quizState._answered = true;
+            document.querySelectorAll('.quiz-option-btn').forEach((btn, idx) => {
+                btn.disabled = true;
+                btn.style.pointerEvents = 'none';
+                if (idx === qData.a) {
+                    btn.style.borderColor = '#16a34a';
+                    btn.style.background = 'rgba(22,163,74,0.22)';
+                } else if (idx === selectedIdx && !isCorrect) {
+                    btn.style.borderColor = '#ef4444';
+                    btn.style.background = 'rgba(239,68,68,0.2)';
+                }
+            });
+            const fb = document.getElementById('quiz-feedback-box');
+            if (fb) {
+                fb.style.display = 'block';
+                fb.innerHTML = `
+                    <div style="padding:12px 14px; border-radius:10px; border:1px solid ${isCorrect ? '#16a34a' : '#f59e0b'}; background:${isCorrect ? 'rgba(22,163,74,0.14)' : 'rgba(245,158,11,0.14)'}; color:#f8fafc;">
+                        <div style="font-weight:700; margin-bottom:6px; color:${isCorrect ? '#4ade80' : '#fbbf24'};">
+                            ${isCorrect ? '✅ Risposta esatta!' : '💡 Quasi! Ecco la chiave di lettura:'}
+                        </div>
+                        <p style="margin:0 0 10px 0; font-size:0.9rem; line-height:1.45; color:#e2e8f0;">${qData.explain}</p>
+                        <button class="btn" style="width:auto; padding:8px 18px; border-radius:8px; font-size:0.88rem;" onclick="EroiMinigames.nextQuizQuestion()">Prossima domanda →</button>
+                    </div>
+                `;
+            }
+            return;
+        }
+        this.quizState.current++;
+        this.renderQuizQuestion(document.getElementById('minigame-content'));
+    },
+
+    nextQuizQuestion: function() {
+        this.quizState._answered = false;
         this.quizState.current++;
         this.renderQuizQuestion(document.getElementById('minigame-content'));
     },
