@@ -8883,7 +8883,8 @@
         indovinello: '💡 Indovinello Letterario',
         anagramma: '🔤 Anagrammi & Sciarade',
         differenze: '🔍 Trova le Differenze',
-        difendi: '🛡️ Difendi il tuo Autore'
+        difendi: '🛡️ Difendi il tuo Autore',
+        connessioni: '🔗 Filo Rosso & Intruso'
       };
       title.innerHTML = `<span style="color:#f5c53c;">${this.isMancheMode ? '🏆 MANCHE COMPLETA - ' : ''}${typeLabels[type] || type}</span> ${topicBadge}`;
 
@@ -8901,6 +8902,7 @@
         case 'anagramma': this.initAnagramma(content, data, currentMissionId); break;
         case 'differenze': this.initDifferenze(content, data, currentMissionId); break;
         case 'difendi':   this.initDifendi(content, currentMissionId); break;
+        case 'connessioni': this.initConnessioni(content, currentMissionId); break;
       }
     },
 
@@ -9314,6 +9316,140 @@
         this.difendiState.step = 3;
         const c = document.getElementById('minigame-content');
         if (c) this.renderDifendi(c);
+    },
+
+    // =====================================================
+    // 5C. FILO ROSSO & INTRUSO (100% AUTOMATICO, 3 SFIDE)
+    // =====================================================
+    connessioniState: {},
+
+    initConnessioni: function(container, missionId) {
+        const all = (typeof window !== 'undefined' && Array.isArray(window.FANTA_CONNESSIONI_DATA)) ? window.FANTA_CONNESSIONI_DATA : [];
+        if (all.length === 0) {
+            container.innerHTML = '<p style="text-align:center; padding:20px; color:var(--text-muted);">Nessuna sfida Filo Rosso & Intruso disponibile.</p>';
+            return;
+        }
+        const activeMode = (typeof window !== 'undefined' && window.currentGameMode) ? String(window.currentGameMode).toLowerCase() : '';
+        let pool = [];
+        if (activeMode && activeMode !== 'all') {
+            pool = all.filter(item => item.campionato === activeMode);
+        }
+        if (pool.length < 3) pool = all;
+
+        const shuffled = [...pool];
+        for (let i = shuffled.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+        }
+        const roundItems = shuffled.slice(0, 3).map(it => {
+            const arr = it.opzioni.map((text, idx) => ({ text, isCorrect: idx === it.a }));
+            for (let i = arr.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [arr[i], arr[j]] = [arr[j], arr[i]];
+            }
+            return { ...it, opzioni: arr.map(x => x.text), a: arr.findIndex(x => x.isCorrect) };
+        });
+
+        this.connessioniState = {
+            items: roundItems,
+            current: 0,
+            score: 0,
+            answered: false
+        };
+        this.renderConnessioni(container);
+    },
+
+    renderConnessioni: function(container) {
+        const st = this.connessioniState;
+        if (st.current >= st.items.length) {
+            const total = st.items.length;
+            const points = this.isMancheMode
+                ? Math.round((st.score / total) * 5)
+                : st.score;
+            container.innerHTML = `
+                <div style="max-width:560px; margin:0 auto; text-align:center; padding:18px;">
+                    <h3 style="color:#7dd3fc; font-size:1.55rem; margin:0 0 10px 0;">🔗 Sfida Connessioni Completata!</h3>
+                    <p style="color:#f8fafc; font-size:1.05rem; margin:0 0 12px 0;">Hai centrato <strong>${st.score}</strong> sfide su ${total}.</p>
+                    <div style="font-size:1.35rem; font-weight:800; color:#f5c53c; margin-bottom:18px;">Punti assegnati in automatico: +${points} pt</div>
+                    <button type="button" class="btn" style="width:auto; padding:10px 24px; border-radius:10px;" onclick="EroiMinigames.rewardAndNext('connessioni', ${points}, 0)">Continua →</button>
+                </div>
+            `;
+            return;
+        }
+
+        const item = st.items[st.current];
+        const isFilo = item.tipo === 'filo';
+        const modeBadge = isFilo
+            ? '<span style="font-size:0.75rem; font-weight:800; background:rgba(56,189,248,0.18); color:#7dd3fc; border:1px solid rgba(56,189,248,0.45); padding:3px 10px; border-radius:10px;">🔗 TROVA IL FILO ROSSO</span>'
+            : '<span style="font-size:0.75rem; font-weight:800; background:rgba(245,158,11,0.18); color:#fbbf24; border:1px solid rgba(245,158,11,0.45); padding:3px 10px; border-radius:10px;">🔎 TROVA L\'INTRUSO</span>';
+
+        const pillsHtml = item.autori.map(a => `
+            <span style="display:inline-block; padding:6px 12px; border-radius:20px; background:rgba(255,255,255,0.08); border:1px solid rgba(255,255,255,0.2); color:#ffffff; font-weight:700; font-size:0.88rem;">✍️ ${a}</span>
+        `).join('');
+
+        const optsHtml = item.opzioni.map((opt, idx) => `
+            <button type="button" id="conn-opt-${idx}" class="btn btn-secondary conn-option-btn" style="display:block; width:100%; text-align:left; margin-bottom:10px; padding:12px 16px; font-size:0.94rem; white-space:normal; height:auto; line-height:1.4; border-radius:10px; background:rgba(35,40,25,0.75) !important;" onclick="EroiMinigames.answerConnessioni(${idx})">
+                <span style="display:inline-block; width:24px; height:24px; line-height:22px; text-align:center; border-radius:50%; background:rgba(56,189,248,0.2); border:1px solid #38bdf8; color:#f8fafc; font-size:0.75rem; margin-right:8px; font-weight:bold;">${String.fromCharCode(65 + idx)}</span>
+                ${opt}
+            </button>
+        `).join('');
+
+        container.innerHTML = `
+            <div style="max-width:740px; margin:0 auto;">
+                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:12px;">
+                    <span style="font-size:0.8rem; color:#f5c53c; font-weight:800; text-transform:uppercase;">Sfida ${st.current + 1} di ${st.items.length}</span>
+                    ${modeBadge}
+                </div>
+                <div style="background:rgba(255,255,255,0.04); border:1px solid rgba(56,189,248,0.25); border-radius:12px; padding:14px; margin-bottom:14px;">
+                    <div style="display:flex; flex-wrap:wrap; gap:8px; justify-content:center; margin-bottom:12px;">${pillsHtml}</div>
+                    <h3 style="margin:0; color:#ffffff; font-size:1.08rem; line-height:1.45; text-align:center;">${item.domanda}</h3>
+                </div>
+                <div>${optsHtml}</div>
+                <div id="conn-feedback-box" style="display:none; margin-top:12px;"></div>
+            </div>
+        `;
+    },
+
+    answerConnessioni: function(selectedIdx) {
+        const st = this.connessioniState;
+        if (st.answered) return;
+        st.answered = true;
+        const item = st.items[st.current];
+        const isCorrect = (selectedIdx === item.a);
+        if (isCorrect) st.score++;
+
+        document.querySelectorAll('.conn-option-btn').forEach((btn, idx) => {
+            btn.disabled = true;
+            btn.style.pointerEvents = 'none';
+            if (idx === item.a) {
+                btn.style.borderColor = '#16a34a';
+                btn.style.background = 'rgba(22,163,74,0.22)';
+            } else if (idx === selectedIdx && !isCorrect) {
+                btn.style.borderColor = '#ef4444';
+                btn.style.background = 'rgba(239,68,68,0.2)';
+            }
+        });
+
+        const fb = document.getElementById('conn-feedback-box');
+        if (fb) {
+            fb.style.display = 'block';
+            fb.innerHTML = `
+                <div style="padding:12px 14px; border-radius:10px; border:1px solid ${isCorrect ? '#16a34a' : '#f59e0b'}; background:${isCorrect ? 'rgba(22,163,74,0.14)' : 'rgba(245,158,11,0.14)'}; color:#f8fafc;">
+                    <div style="font-weight:700; margin-bottom:6px; color:${isCorrect ? '#4ade80' : '#fbbf24'};">
+                        ${isCorrect ? '✅ Connessione trovata!' : '💡 Ecco il legame corretto:'}
+                    </div>
+                    <p style="margin:0 0 10px 0; font-size:0.9rem; line-height:1.45; color:#e2e8f0;">${item.spiegazione}</p>
+                    <button type="button" class="btn" style="width:auto; padding:8px 18px; border-radius:8px; font-size:0.88rem;" onclick="EroiMinigames.nextConnessioni()">${st.current + 1 < st.items.length ? 'Prossima sfida →' : 'Vedi risultato →'}</button>
+                </div>
+            `;
+        }
+    },
+
+    nextConnessioni: function() {
+        this.connessioniState.answered = false;
+        this.connessioniState.current++;
+        const c = document.getElementById('minigame-content');
+        if (c) this.renderConnessioni(c);
     },
     
     endQuiz: function(container) {
