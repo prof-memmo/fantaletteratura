@@ -8532,7 +8532,23 @@
     ]
   };
 
+  function shuffleQuizOptions(item) {
+      if (!item || !Array.isArray(item.o) || item.o.length < 2) return item;
+      const indexed = item.o.map((text, idx) => ({ text, isCorrect: idx === item.a }));
+      for (let i = indexed.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [indexed[i], indexed[j]] = [indexed[j], indexed[i]];
+      }
+      return {
+          ...item,
+          o: indexed.map(x => x.text),
+          a: indexed.findIndex(x => x.isCorrect)
+      };
+  }
+
   function getData(missionId) {
+      const sitMap = (typeof window !== 'undefined' && window.FANTA_SITUAZIONI_QUIZ) ? window.FANTA_SITUAZIONI_QUIZ : {};
+      const clozeSigMap = (typeof window !== 'undefined' && window.FANTA_CLOZE_SIGNIFICATO) ? window.FANTA_CLOZE_SIGNIFICATO : {};
       if (missionId === 'mixed') {
           // Build mixed data dynamically from MISSION_DATA
           let mixedData = {
@@ -8553,6 +8569,16 @@
                   if(MISSION_DATA[aid].quiz) mixedData.quiz.push(...MISSION_DATA[aid].quiz);
               }
           }
+          for (let sid in sitMap) {
+              if (Array.isArray(sitMap[sid])) {
+                  mixedData.quiz.push(...sitMap[sid].map(shuffleQuizOptions));
+              }
+          }
+          for (let cid in clozeSigMap) {
+              if (Array.isArray(clozeSigMap[cid])) {
+                  mixedData.cloze.push(...clozeSigMap[cid]);
+              }
+          }
           
           // Shuffle them so it's really random
           const shuffle = (array) => {
@@ -8569,7 +8595,17 @@
           
           return mixedData;
       }
-      return MISSION_DATA[missionId] || DEFAULT_DATA;
+      const base = MISSION_DATA[missionId] || DEFAULT_DATA;
+      const sitQuestions = Array.isArray(sitMap[missionId]) ? sitMap[missionId].map(shuffleQuizOptions) : [];
+      const extraCloze = Array.isArray(clozeSigMap[missionId]) ? clozeSigMap[missionId] : [];
+      if (sitQuestions.length > 0 || extraCloze.length > 0) {
+          return {
+              ...base,
+              quiz: sitQuestions.length > 0 ? [...sitQuestions, ...(base.quiz || [])] : (base.quiz || []),
+              cloze: extraCloze.length > 0 ? [...extraCloze, ...(base.cloze || [])] : (base.cloze || [])
+          };
+      }
+      return base;
   }
 
   // =====================================================
@@ -8854,7 +8890,9 @@
         crittografia: '🔐 Crittografia in Codice',
         indovinello: '💡 Indovinello Letterario',
         anagramma: '🔤 Anagrammi & Sciarade',
-        differenze: '🔍 Trova le Differenze'
+        differenze: '🔍 Trova le Differenze',
+        difendi: '🛡️ Difendi il tuo Autore',
+        connessioni: '🔗 Filo Rosso & Intruso'
       };
       title.innerHTML = `<span style="color:#f5c53c;">${this.isMancheMode ? '🏆 MANCHE COMPLETA - ' : ''}${typeLabels[type] || type}</span> ${topicBadge}`;
 
@@ -8871,6 +8909,8 @@
         case 'indovinello': this.initIndovinello(content, data, currentMissionId); break;
         case 'anagramma': this.initAnagramma(content, data, currentMissionId); break;
         case 'differenze': this.initDifferenze(content, data, currentMissionId); break;
+        case 'difendi':   this.initDifendi(content, currentMissionId); break;
+        case 'connessioni': this.initConnessioni(content, currentMissionId); break;
       }
     },
 
@@ -9042,6 +9082,7 @@
         this.quizState.questions = pool.slice(0, 10);
         this.quizState.current = 0;
         this.quizState.score = 0;
+        this.quizState._answered = false;
         
         this.renderQuizQuestion(container);
     },
@@ -9086,6 +9127,7 @@
                     <h3 style="color:#fff; font-size:1.15rem; margin:0; line-height:1.45; font-family:var(--font-heading);">${qData.q} ${editBtn}</h3>
                 </div>
                 <div id="quiz-options-wrapper">${optionsHtml}</div>
+                <div id="quiz-feedback-box" style="display:none; margin-top:12px;"></div>
                 <div style="display:flex; gap:10px; flex-wrap:wrap; margin-top:14px;">
                     <button class="btn btn-secondary" style="background:rgba(245,197,60,0.15); border:1px solid #f5c53c; color:#f5c53c; font-weight:600;" onclick="EroiMinigames.hintQuiz()"><i class="fa-solid fa-lightbulb"></i> Aiuto 50:50</button>
                     <button class="btn btn-secondary" style="background:rgba(255,255,255,0.05); color:#aaa;" onclick="EroiMinigames.skipQuizQuestion()"><i class="fa-solid fa-forward-step"></i> Passa Domanda</button>
@@ -9116,17 +9158,306 @@
 
     skipQuizQuestion: function() {
         if (window.showToast) window.showToast('Domanda saltata.', 'info');
+        this.quizState._answered = false;
         this.quizState.current++;
         this.renderQuizQuestion(document.getElementById('minigame-content'));
     },
     
     answerQuiz: function(selectedIdx) {
         const qData = this.quizState.questions[this.quizState.current];
-        if (selectedIdx === qData.a) {
+        if (!qData || this.quizState._answered) return;
+        const isCorrect = (selectedIdx === qData.a);
+        if (isCorrect) {
             this.quizState.score++;
+        }
+        if (qData.explain) {
+            this.quizState._answered = true;
+            document.querySelectorAll('.quiz-option-btn').forEach((btn, idx) => {
+                btn.disabled = true;
+                btn.style.pointerEvents = 'none';
+                if (idx === qData.a) {
+                    btn.style.borderColor = '#16a34a';
+                    btn.style.background = 'rgba(22,163,74,0.22)';
+                } else if (idx === selectedIdx && !isCorrect) {
+                    btn.style.borderColor = '#ef4444';
+                    btn.style.background = 'rgba(239,68,68,0.2)';
+                }
+            });
+            const fb = document.getElementById('quiz-feedback-box');
+            if (fb) {
+                fb.style.display = 'block';
+                fb.innerHTML = `
+                    <div style="padding:12px 14px; border-radius:10px; border:1px solid ${isCorrect ? '#16a34a' : '#f59e0b'}; background:${isCorrect ? 'rgba(22,163,74,0.14)' : 'rgba(245,158,11,0.14)'}; color:#f8fafc;">
+                        <div style="font-weight:700; margin-bottom:6px; color:${isCorrect ? '#4ade80' : '#fbbf24'};">
+                            ${isCorrect ? '✅ Risposta esatta!' : '💡 Quasi! Ecco la chiave di lettura:'}
+                        </div>
+                        <p style="margin:0 0 10px 0; font-size:0.9rem; line-height:1.45; color:#e2e8f0;">${qData.explain}</p>
+                        <button class="btn" style="width:auto; padding:8px 18px; border-radius:8px; font-size:0.88rem;" onclick="EroiMinigames.nextQuizQuestion()">Prossima domanda →</button>
+                    </div>
+                `;
+            }
+            return;
         }
         this.quizState.current++;
         this.renderQuizQuestion(document.getElementById('minigame-content'));
+    },
+
+    nextQuizQuestion: function() {
+        this.quizState._answered = false;
+        this.quizState.current++;
+        this.renderQuizQuestion(document.getElementById('minigame-content'));
+    },
+
+    // =====================================================
+    // 5B. DIFENDI IL TUO AUTORE (100% AUTOMATICO A 2 PASSI)
+    // =====================================================
+    difendiState: {},
+
+    initDifendi: function(container, missionId) {
+        const all = (typeof window !== 'undefined' && Array.isArray(window.FANTA_DIFENDI_DATA)) ? window.FANTA_DIFENDI_DATA : [];
+        if (all.length === 0) {
+            container.innerHTML = '<p style="text-align:center; padding:20px; color:var(--text-muted);">Nessuna sfida Difendi il tuo Autore disponibile.</p>';
+            return;
+        }
+        const activeMode = (typeof window !== 'undefined' && window.currentGameMode) ? String(window.currentGameMode).toLowerCase() : '';
+        let pool = [];
+        if (missionId && missionId !== 'mixed') {
+            pool = all.filter(item => item.authorId === missionId);
+        }
+        if (pool.length === 0 && activeMode && activeMode !== 'all') {
+            pool = all.filter(item => item.campionato === activeMode);
+        }
+        if (pool.length === 0) pool = all;
+
+        const chosen = pool[Math.floor(Math.random() * pool.length)];
+        const shuffleOpts = (step) => {
+            const arr = step.opzioni.map((text, idx) => ({ text, isCorrect: idx === step.a }));
+            for (let i = arr.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [arr[i], arr[j]] = [arr[j], arr[i]];
+            }
+            return { domanda: step.domanda, opzioni: arr.map(x => x.text), a: arr.findIndex(x => x.isCorrect) };
+        };
+
+        this.difendiState = {
+            item: chosen,
+            p1: shuffleOpts(chosen.passo1),
+            p2: shuffleOpts(chosen.passo2),
+            step: 1,
+            ok1: false,
+            ok2: false
+        };
+        this.renderDifendi(container);
+    },
+
+    renderDifendi: function(container) {
+        const st = this.difendiState;
+        const item = st.item;
+        const campLabels = { terze: 'Classi Terze', seconde: 'Classi Seconde', internazionale: 'Internazionale' };
+        const campBadge = campLabels[item.campionato] || item.campionato;
+
+        const headerHtml = `
+            <div style="background:rgba(16,185,129,0.1); border:1px solid rgba(16,185,129,0.35); border-radius:12px; padding:14px 16px; margin-bottom:16px;">
+                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:6px;">
+                    <span style="font-size:0.78rem; font-weight:800; color:#34d399; text-transform:uppercase; letter-spacing:0.6px;">🛡️ ${item.authorName} • ${item.tema}</span>
+                    <span style="font-size:0.72rem; background:rgba(255,255,255,0.08); color:#e2e8f0; padding:2px 8px; border-radius:10px; font-weight:600;">${campBadge}</span>
+                </div>
+                <p style="margin:0; font-size:0.92rem; color:#f8fafc; line-height:1.45;">${item.contesto}</p>
+            </div>
+        `;
+
+        if (st.step === 1 || st.step === 2) {
+            const cur = st.step === 1 ? st.p1 : st.p2;
+            const stepLabel = st.step === 1 ? 'Passo 1 di 2 • Scegli la Tesi' : 'Passo 2 di 2 • Scegli la Prova Testuale';
+            const handler = st.step === 1 ? 'answerDifendiStep1' : 'answerDifendiStep2';
+            const optsHtml = cur.opzioni.map((opt, idx) => `
+                <button type="button" class="btn btn-secondary" style="display:block; width:100%; text-align:left; margin-bottom:10px; padding:12px 16px; font-size:0.94rem; white-space:normal; height:auto; line-height:1.4; border-radius:10px; background:rgba(35,40,25,0.75) !important;" onclick="EroiMinigames.${handler}(${idx})">
+                    <span style="display:inline-block; width:24px; height:24px; line-height:22px; text-align:center; border-radius:50%; background:rgba(16,185,129,0.2); border:1px solid #10b981; color:#f8fafc; font-size:0.75rem; margin-right:8px; font-weight:bold;">${String.fromCharCode(65 + idx)}</span>
+                    ${opt}
+                </button>
+            `).join('');
+
+            container.innerHTML = `
+                <div style="max-width:740px; margin:0 auto;">
+                    ${headerHtml}
+                    <div style="font-size:0.8rem; color:#f5c53c; font-weight:800; text-transform:uppercase; letter-spacing:0.8px; margin-bottom:8px;">${stepLabel}</div>
+                    <h3 style="color:#ffffff; font-size:1.1rem; margin:0 0 14px 0; line-height:1.4;">${cur.domanda}</h3>
+                    <div>${optsHtml}</div>
+                </div>
+            `;
+            return;
+        }
+
+        const correctCount = (st.ok1 ? 1 : 0) + (st.ok2 ? 1 : 0);
+        const points = this.isMancheMode
+            ? (correctCount === 2 ? 5 : (correctCount === 1 ? 2 : 0))
+            : (correctCount === 2 ? 3 : (correctCount === 1 ? 1 : 0));
+
+        container.innerHTML = `
+            <div style="max-width:680px; margin:0 auto; text-align:center;">
+                ${headerHtml}
+                <div style="background:rgba(255,255,255,0.04); border:1px solid ${correctCount === 2 ? '#16a34a' : (correctCount === 1 ? '#f59e0b' : '#ef4444')}; border-radius:14px; padding:18px; margin-bottom:16px;">
+                    <h3 style="margin:0 0 10px 0; font-size:1.35rem; color:${correctCount === 2 ? '#4ade80' : (correctCount === 1 ? '#fbbf24' : '#f87171')};">
+                        ${correctCount === 2 ? '🏆 Difesa Perfetta!' : (correctCount === 1 ? '👍 Buona Difesa (1 passo su 2)' : '💡 Difesa da perfezionare')}
+                    </h3>
+                    <div style="display:flex; justify-content:center; gap:12px; flex-wrap:wrap; margin-bottom:12px; font-size:0.88rem;">
+                        <span style="padding:4px 10px; border-radius:8px; background:${st.ok1 ? 'rgba(22,163,74,0.2)' : 'rgba(239,68,68,0.2)'}; color:${st.ok1 ? '#4ade80' : '#fca5a5'}; font-weight:700;">${st.ok1 ? '✅ Tesi centrata' : '❌ Tesi non centrata'}</span>
+                        <span style="padding:4px 10px; border-radius:8px; background:${st.ok2 ? 'rgba(22,163,74,0.2)' : 'rgba(239,68,68,0.2)'}; color:${st.ok2 ? '#4ade80' : '#fca5a5'}; font-weight:700;">${st.ok2 ? '✅ Prova testuale corretta' : '❌ Prova da rivedere'}</span>
+                    </div>
+                    <p style="margin:0 0 12px 0; font-size:0.95rem; color:#e2e8f0; line-height:1.5;">${item.sintesi}</p>
+                    <div style="font-size:1.3rem; font-weight:800; color:#f5c53c;">Punti assegnati in automatico: +${points} pt</div>
+                </div>
+                <button type="button" class="btn" style="width:auto; padding:10px 24px; border-radius:10px;" onclick="EroiMinigames.rewardAndNext('difendi', ${points}, 0)">Continua →</button>
+            </div>
+        `;
+    },
+
+    answerDifendiStep1: function(idx) {
+        this.difendiState.ok1 = (idx === this.difendiState.p1.a);
+        this.difendiState.step = 2;
+        const c = document.getElementById('minigame-content');
+        if (c) this.renderDifendi(c);
+    },
+
+    answerDifendiStep2: function(idx) {
+        this.difendiState.ok2 = (idx === this.difendiState.p2.a);
+        this.difendiState.step = 3;
+        const c = document.getElementById('minigame-content');
+        if (c) this.renderDifendi(c);
+    },
+
+    // =====================================================
+    // 5C. FILO ROSSO & INTRUSO (100% AUTOMATICO, 3 SFIDE)
+    // =====================================================
+    connessioniState: {},
+
+    initConnessioni: function(container, missionId) {
+        const all = (typeof window !== 'undefined' && Array.isArray(window.FANTA_CONNESSIONI_DATA)) ? window.FANTA_CONNESSIONI_DATA : [];
+        if (all.length === 0) {
+            container.innerHTML = '<p style="text-align:center; padding:20px; color:var(--text-muted);">Nessuna sfida Filo Rosso & Intruso disponibile.</p>';
+            return;
+        }
+        const activeMode = (typeof window !== 'undefined' && window.currentGameMode) ? String(window.currentGameMode).toLowerCase() : '';
+        let pool = [];
+        if (activeMode && activeMode !== 'all') {
+            pool = all.filter(item => item.campionato === activeMode);
+        }
+        if (pool.length < 3) pool = all;
+
+        const shuffled = [...pool];
+        for (let i = shuffled.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+        }
+        const roundItems = shuffled.slice(0, 3).map(it => {
+            const arr = it.opzioni.map((text, idx) => ({ text, isCorrect: idx === it.a }));
+            for (let i = arr.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [arr[i], arr[j]] = [arr[j], arr[i]];
+            }
+            return { ...it, opzioni: arr.map(x => x.text), a: arr.findIndex(x => x.isCorrect) };
+        });
+
+        this.connessioniState = {
+            items: roundItems,
+            current: 0,
+            score: 0,
+            answered: false
+        };
+        this.renderConnessioni(container);
+    },
+
+    renderConnessioni: function(container) {
+        const st = this.connessioniState;
+        if (st.current >= st.items.length) {
+            const total = st.items.length;
+            const points = this.isMancheMode
+                ? Math.round((st.score / total) * 5)
+                : st.score;
+            container.innerHTML = `
+                <div style="max-width:560px; margin:0 auto; text-align:center; padding:18px;">
+                    <h3 style="color:#7dd3fc; font-size:1.55rem; margin:0 0 10px 0;">🔗 Sfida Connessioni Completata!</h3>
+                    <p style="color:#f8fafc; font-size:1.05rem; margin:0 0 12px 0;">Hai centrato <strong>${st.score}</strong> sfide su ${total}.</p>
+                    <div style="font-size:1.35rem; font-weight:800; color:#f5c53c; margin-bottom:18px;">Punti assegnati in automatico: +${points} pt</div>
+                    <button type="button" class="btn" style="width:auto; padding:10px 24px; border-radius:10px;" onclick="EroiMinigames.rewardAndNext('connessioni', ${points}, 0)">Continua →</button>
+                </div>
+            `;
+            return;
+        }
+
+        const item = st.items[st.current];
+        const isFilo = item.tipo === 'filo';
+        const modeBadge = isFilo
+            ? '<span style="font-size:0.75rem; font-weight:800; background:rgba(56,189,248,0.18); color:#7dd3fc; border:1px solid rgba(56,189,248,0.45); padding:3px 10px; border-radius:10px;">🔗 TROVA IL FILO ROSSO</span>'
+            : '<span style="font-size:0.75rem; font-weight:800; background:rgba(245,158,11,0.18); color:#fbbf24; border:1px solid rgba(245,158,11,0.45); padding:3px 10px; border-radius:10px;">🔎 TROVA L\'INTRUSO</span>';
+
+        const pillsHtml = item.autori.map(a => `
+            <span style="display:inline-block; padding:6px 12px; border-radius:20px; background:rgba(255,255,255,0.08); border:1px solid rgba(255,255,255,0.2); color:#ffffff; font-weight:700; font-size:0.88rem;">✍️ ${a}</span>
+        `).join('');
+
+        const optsHtml = item.opzioni.map((opt, idx) => `
+            <button type="button" id="conn-opt-${idx}" class="btn btn-secondary conn-option-btn" style="display:block; width:100%; text-align:left; margin-bottom:10px; padding:12px 16px; font-size:0.94rem; white-space:normal; height:auto; line-height:1.4; border-radius:10px; background:rgba(35,40,25,0.75) !important;" onclick="EroiMinigames.answerConnessioni(${idx})">
+                <span style="display:inline-block; width:24px; height:24px; line-height:22px; text-align:center; border-radius:50%; background:rgba(56,189,248,0.2); border:1px solid #38bdf8; color:#f8fafc; font-size:0.75rem; margin-right:8px; font-weight:bold;">${String.fromCharCode(65 + idx)}</span>
+                ${opt}
+            </button>
+        `).join('');
+
+        container.innerHTML = `
+            <div style="max-width:740px; margin:0 auto;">
+                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:12px;">
+                    <span style="font-size:0.8rem; color:#f5c53c; font-weight:800; text-transform:uppercase;">Sfida ${st.current + 1} di ${st.items.length}</span>
+                    ${modeBadge}
+                </div>
+                <div style="background:rgba(255,255,255,0.04); border:1px solid rgba(56,189,248,0.25); border-radius:12px; padding:14px; margin-bottom:14px;">
+                    <div style="display:flex; flex-wrap:wrap; gap:8px; justify-content:center; margin-bottom:12px;">${pillsHtml}</div>
+                    <h3 style="margin:0; color:#ffffff; font-size:1.08rem; line-height:1.45; text-align:center;">${item.domanda}</h3>
+                </div>
+                <div>${optsHtml}</div>
+                <div id="conn-feedback-box" style="display:none; margin-top:12px;"></div>
+            </div>
+        `;
+    },
+
+    answerConnessioni: function(selectedIdx) {
+        const st = this.connessioniState;
+        if (st.answered) return;
+        st.answered = true;
+        const item = st.items[st.current];
+        const isCorrect = (selectedIdx === item.a);
+        if (isCorrect) st.score++;
+
+        document.querySelectorAll('.conn-option-btn').forEach((btn, idx) => {
+            btn.disabled = true;
+            btn.style.pointerEvents = 'none';
+            if (idx === item.a) {
+                btn.style.borderColor = '#16a34a';
+                btn.style.background = 'rgba(22,163,74,0.22)';
+            } else if (idx === selectedIdx && !isCorrect) {
+                btn.style.borderColor = '#ef4444';
+                btn.style.background = 'rgba(239,68,68,0.2)';
+            }
+        });
+
+        const fb = document.getElementById('conn-feedback-box');
+        if (fb) {
+            fb.style.display = 'block';
+            fb.innerHTML = `
+                <div style="padding:12px 14px; border-radius:10px; border:1px solid ${isCorrect ? '#16a34a' : '#f59e0b'}; background:${isCorrect ? 'rgba(22,163,74,0.14)' : 'rgba(245,158,11,0.14)'}; color:#f8fafc;">
+                    <div style="font-weight:700; margin-bottom:6px; color:${isCorrect ? '#4ade80' : '#fbbf24'};">
+                        ${isCorrect ? '✅ Connessione trovata!' : '💡 Ecco il legame corretto:'}
+                    </div>
+                    <p style="margin:0 0 10px 0; font-size:0.9rem; line-height:1.45; color:#e2e8f0;">${item.spiegazione}</p>
+                    <button type="button" class="btn" style="width:auto; padding:8px 18px; border-radius:8px; font-size:0.88rem;" onclick="EroiMinigames.nextConnessioni()">${st.current + 1 < st.items.length ? 'Prossima sfida →' : 'Vedi risultato →'}</button>
+                </div>
+            `;
+        }
+    },
+
+    nextConnessioni: function() {
+        this.connessioniState.answered = false;
+        this.connessioniState.current++;
+        const c = document.getElementById('minigame-content');
+        if (c) this.renderConnessioni(c);
     },
     
     endQuiz: function(container) {
@@ -9461,8 +9792,34 @@
       const pool = data.versi && data.versi.length ? data.versi : DEFAULT_DATA.versi;
       const ex = pool[Math.floor(Math.random() * pool.length)];
       const shuffled = [...ex.lines].sort(() => Math.random() - 0.5);
-      versiState = { ex: { ...ex, hint: ex.hint || ex.title || 'Riordina i versi nell\'ordine poetico originale.' }, shuffled, ordered: [], remaining: [...shuffled] };
+      const bonusMap = (typeof window !== 'undefined' && window.FANTA_VERSI_BONUS) ? window.FANTA_VERSI_BONUS : {};
+      const rawBonus = bonusMap[currentMissionId] || bonusMap._default || null;
+      let bonus = null;
+      if (rawBonus && Array.isArray(rawBonus.opzioni)) {
+        const arr = rawBonus.opzioni.map((text, idx) => ({ text, isCorrect: idx === rawBonus.a }));
+        for (let i = arr.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [arr[i], arr[j]] = [arr[j], arr[i]];
+        }
+        bonus = {
+          domanda: rawBonus.domanda,
+          opzioni: arr.map(x => x.text),
+          a: arr.findIndex(x => x.isCorrect),
+          explain: rawBonus.explain || '',
+          answered: false,
+          correct: false
+        };
+      }
+      versiState = { ex: { ...ex, hint: ex.hint || ex.title || 'Riordina i versi nell\'ordine poetico originale.' }, shuffled, ordered: [], remaining: [...shuffled], bonus };
       this.renderVersi(container);
+    },
+
+    answerVersiBonus: function(selectedIdx) {
+      if (!versiState.bonus || versiState.bonus.answered) return;
+      versiState.bonus.answered = true;
+      versiState.bonus.correct = (selectedIdx === versiState.bonus.a);
+      const c = document.getElementById('minigame-content');
+      if (c) this.renderVersi(c);
     },
 
     renderVersi: function(container) {
@@ -9493,10 +9850,39 @@
       let resultHtml = '';
       if (isComplete) {
         if (isCorrect) {
+          let bonusHtml = '';
+          let rewardXp = 30;
+          if (s.bonus) {
+            if (!s.bonus.answered) {
+              const bOpts = s.bonus.opzioni.map((opt, idx) => `
+                <button type="button" class="btn btn-secondary" style="display:block; width:100%; text-align:left; margin-bottom:8px; padding:10px 14px; font-size:0.88rem; white-space:normal; height:auto; line-height:1.35; border-radius:8px; background:rgba(15,23,42,0.75) !important;" onclick="EroiMinigames.answerVersiBonus(${idx})">
+                  <strong style="color:#f5c53c; margin-right:6px;">${String.fromCharCode(65 + idx)}.</strong> ${opt}
+                </button>
+              `).join('');
+              bonusHtml = `
+                <div style="margin-top:14px; padding:14px; border-radius:10px; background:rgba(245,197,60,0.08); border:1px solid rgba(245,197,60,0.35); text-align:left;">
+                  <div style="font-size:0.78rem; font-weight:800; color:#f5c53c; text-transform:uppercase; margin-bottom:6px;">✨ Domanda Bonus Significato (+10 pt extra automatici)</div>
+                  <div style="font-size:0.95rem; font-weight:700; color:#ffffff; margin-bottom:10px;">${s.bonus.domanda}</div>
+                  ${bOpts}
+                </div>
+              `;
+            } else {
+              if (s.bonus.correct) rewardXp = 40;
+              bonusHtml = `
+                <div style="margin-top:12px; padding:12px; border-radius:10px; background:${s.bonus.correct ? 'rgba(22,163,74,0.18)' : 'rgba(245,158,11,0.16)'}; border:1px solid ${s.bonus.correct ? '#16a34a' : '#f59e0b'}; text-align:left;">
+                  <div style="font-weight:700; color:${s.bonus.correct ? '#4ade80' : '#fbbf24'}; margin-bottom:4px;">
+                    ${s.bonus.correct ? '✅ Bonus significato conquistato! (+10 pt extra)' : '💡 Chiave di lettura della strofa:'}
+                  </div>
+                  <div style="font-size:0.88rem; color:#e2e8f0; line-height:1.45;">${s.bonus.explain}</div>
+                </div>
+              `;
+            }
+          }
           resultHtml = `<div style="background:rgba(22,163,74,0.15); border:1px solid #16a34a; border-radius:12px; padding:16px; text-align:center; margin-top:14px;">
             <div style="color:#16a34a; font-weight:bold; font-size:1.15rem; font-family:var(--font-heading);">🏆 Eccellente! Versi nell'ordine corretto!</div>
             <div style="font-size:0.85rem; color:var(--text-muted); margin-top:5px;"><em>${s.ex.title}</em></div>
-            <button class="btn" style="margin-top:12px; width:auto; padding:8px 20px;" onclick="EroiMinigames.rewardAndNext('versi',30,15)">Nuovo componimento</button>
+            ${bonusHtml}
+            <button class="btn" style="margin-top:12px; width:auto; padding:8px 20px;" onclick="EroiMinigames.rewardAndNext('versi',${rewardXp},15)">Nuovo componimento</button>
           </div>`;
         } else {
           resultHtml = `<div style="background:rgba(245,158,11,0.12); border:1px solid #f59e0b; border-radius:12px; padding:14px; margin-top:14px; text-align:center;">
